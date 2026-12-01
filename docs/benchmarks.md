@@ -27,43 +27,44 @@ the project uses the 0.16 preview until a stable release supports it.
 
 ## Results
 
-Mean time and allocated memory per operation, from one run on an AMD Ryzen AI 7 350 laptop, Windows 11, .NET 11.0.0,
-BenchmarkDotNet 0.16.0-preview.2. Differences under about 1 ns are within noise, so run the benchmarks on your own
-hardware before relying on small gaps.
+Mean time and allocated memory per operation, across three launches (`--launchCount 3`) on an Azure D4s_v6 VM (Intel
+Xeon Platinum 8573C, 4 vCPUs), Debian 12, .NET 11.0.0, BenchmarkDotNet 0.16.0-preview.2. Differences under about 1 ns
+are within noise: they change between launches and with the CPU, so run the benchmarks on your own hardware before
+relying on small gaps.
 
 **Pipeline** (parse, `Bind` validate, `Map`, read the outcome):
 
 | Library                    | `42` (success)   | `abc` (parse fails) | `-5` (validation fails) |
 |----------------------------|------------------|---------------------|-------------------------|
-| Cspp.Results               | 7.2 ns, 0 B      | 7.2 ns, 32 B        | 9.1 ns, 32 B            |
-| FluentResults              | 75.1 ns, 784 B   | 129 ns, 1048 B      | 155 ns, 1216 B          |
-| ErrorOr                    | 11.2 ns, 0 B     | 10.2 ns, 88 B       | 16.2 ns, 88 B           |
-| CSharpFunctionalExtensions | 11.2 ns, 0 B     | 7.3 ns, 32 B        | 12.4 ns, 32 B           |
-| OneOf                      | 11.2 ns, 0 B     | 7.7 ns, 32 B        | 12.4 ns, 32 B           |
-| Ardalis.Result             | 13.6 ns, 128 B   | 23.8 ns, 264 B      | 23.7 ns, 264 B          |
-| Exceptions                 | 5.3 ns, 0 B      | 841 ns, 200 B       | 843 ns, 200 B           |
+| Cspp.Results               | 10.8 ns, 0 B     | 13.0 ns, 32 B       | 15.4 ns, 32 B           |
+| FluentResults              | 141 ns, 784 B    | 210 ns, 1048 B      | 292 ns, 1216 B          |
+| ErrorOr                    | 10.7 ns, 0 B     | 18.7 ns, 88 B       | 21.3 ns, 88 B           |
+| CSharpFunctionalExtensions | 14.0 ns, 0 B     | 14.2 ns, 32 B       | 16.6 ns, 32 B           |
+| OneOf                      | 11.1 ns, 0 B     | 14.1 ns, 32 B       | 15.2 ns, 32 B           |
+| Ardalis.Result             | 25.2 ns, 128 B   | 44.1 ns, 264 B      | 44.5 ns, 264 B          |
+| Exceptions                 | 7.8 ns, 0 B      | 912 ns, 200 B       | 910 ns, 200 B           |
 
 **Create** (a success, or a failure including its error object):
 
 | Library                    | Success         | Failure         |
 |----------------------------|-----------------|-----------------|
-| Cspp.Results               | 1.07 ns, 0 B    | 4.42 ns, 32 B   |
-| FluentResults              | 9.09 ns, 112 B  | 30.1 ns, 408 B  |
-| ErrorOr                    | 0.89 ns, 0 B    | 6.67 ns, 88 B   |
-| CSharpFunctionalExtensions | 1.07 ns, 0 B    | 3.20 ns, 32 B   |
-| OneOf                      | 1.07 ns, 0 B    | 3.20 ns, 32 B   |
-| Ardalis.Result             | 4.48 ns, 64 B   | 9.32 ns, 136 B  |
+| Cspp.Results               | 1.78 ns, 0 B    | 6.17 ns, 32 B   |
+| FluentResults              | 19.8 ns, 112 B  | 56.9 ns, 408 B  |
+| ErrorOr                    | 1.55 ns, 0 B    | 12.0 ns, 88 B   |
+| CSharpFunctionalExtensions | 1.32 ns, 0 B    | 5.19 ns, 32 B   |
+| OneOf                      | 1.76 ns, 0 B    | 5.37 ns, 32 B   |
+| Ardalis.Result             | 7.59 ns, 64 B   | 18.0 ns, 136 B  |
 
 **Match** (read an existing result into a value):
 
 | Library                    | Success         | Failure         |
 |----------------------------|-----------------|-----------------|
-| Cspp.Results               | 1.34 ns, 0 B    | 1.38 ns, 0 B    |
-| FluentResults              | 8.17 ns, 96 B   | 9.17 ns, 88 B   |
-| ErrorOr                    | 1.21 ns, 0 B    | 1.13 ns, 0 B    |
-| CSharpFunctionalExtensions | 1.59 ns, 0 B    | 1.50 ns, 0 B    |
-| OneOf                      | 1.18 ns, 0 B    | 1.34 ns, 0 B    |
-| Ardalis.Result             | 0.85 ns, 0 B    | 0.85 ns, 0 B    |
+| Cspp.Results               | 2.04 ns, 0 B    | 2.04 ns, 0 B    |
+| FluentResults              | 17.9 ns, 96 B   | 17.0 ns, 88 B   |
+| ErrorOr                    | 1.95 ns, 0 B    | 2.04 ns, 0 B    |
+| CSharpFunctionalExtensions | 2.05 ns, 0 B    | 2.04 ns, 0 B    |
+| OneOf                      | 2.04 ns, 0 B    | 2.06 ns, 0 B    |
+| Ardalis.Result             | 1.76 ns, 0 B    | 1.55 ns, 0 B    |
 
 **Async pipeline** (the pipeline above chained on a `Task<Result<T>>`, Cspp.Results only). `AsyncCompleted` parses
 into a task that has already completed, so it measures only the task members; `Async` parses into a task that awaits
@@ -71,19 +72,20 @@ into a task that has already completed, so it measures only the task members; `A
 
 | Chain          | `42` (success)   | `abc` (parse fails) | `-5` (validation fails) |
 |----------------|------------------|---------------------|-------------------------|
-| Sync           | 7.7 ns, 0 B      | 7.8 ns, 32 B        | 9.5 ns, 32 B            |
-| AsyncCompleted | 34.2 ns, 336 B   | 32.5 ns, 296 B      | 33.2 ns, 296 B          |
-| Async          | 487 ns, 513 B    | 491 ns, 541 B       | 511 ns, 546 B           |
+| Sync           | 10.6 ns, 0 B     | 13.4 ns, 32 B       | 15.4 ns, 32 B           |
+| AsyncCompleted | 56.9 ns, 336 B   | 51.2 ns, 296 B      | 52.6 ns, 296 B          |
+| Async          | 769 ns, 519 B    | 766 ns, 551 B       | 777 ns, 550 B           |
 
 In short:
 
-- In the pipeline, Cspp.Results was the fastest result library on all three paths (CSharpFunctionalExtensions is within
-  noise when parsing fails), and it allocates only the `Failure` on a failure path.
-- Creating a failure takes about 4.4 ns, against about 3.2 ns for CSharpFunctionalExtensions and OneOf with the same
+- In the pipeline, Cspp.Results is tied for the fastest result library on all three paths: ErrorOr and OneOf are within
+  noise when nothing fails, OneOf on both failure paths and CSharpFunctionalExtensions when parsing fails. On a failure
+  path Cspp.Results allocates only the 32 B `Failure`.
+- Creating a failure takes about 6.2 ns, against 5.2 to 5.4 ns for CSharpFunctionalExtensions and OneOf with the same
   32 B; the gap is likely the `Failure` constructor's validation of its code and error.
-- Creating a success takes about 1 ns in every library except FluentResults and Ardalis.Result, which allocate.
-  Matching takes under 2 ns everywhere except FluentResults, which allocates on every read.
-- Exceptions are cheapest when nothing fails, because there is no wrapper, but about 90 to 120 times slower than
+- Creating a success takes under 2 ns in every library except FluentResults and Ardalis.Result, which allocate.
+  Matching takes about 2 ns everywhere except FluentResults, which allocates on every read.
+- Exceptions are cheapest when nothing fails, because there is no wrapper, but about 60 to 70 times slower than
   Cspp.Results when something does.
-- Chaining on a task adds about 24 to 27 ns and about 300 B, one task per step, to a three-step chain. When a step
+- Chaining on a task adds about 37 to 46 ns and about 300 B, one task per step, to a three-step chain. When a step
   really waits, resuming after the wait costs far more than the task members.
