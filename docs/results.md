@@ -9,6 +9,8 @@ A `Result` type for returning success or failure without throwing exceptions. It
 | `Result<T>`        | A union of a `T` value or `Failure`.                                                                                                       |
 | `Success`          | A singleton, obtained through `Result.Success`, marking success for the non-generic `Result`.                                              |
 | `Failure`          | A `Code` and an `Error` message, neither null nor whitespace. Predefined: `Failure.Unknown`, `Failure.Uninitialized`, `Failure.Exception`. |
+| `NotFoundFailure`, `ConflictFailure`, `UnauthorizedFailure` | Failures that say what kind of problem it was, so code can tell a missing record from a duplicate or a refused caller. |
+| `ValidationFailure` | A failure with the messages for each field that failed, in `Errors`.                                                                       |
 | `AggregateFailure` | A `Failure` holding several failures in `Failures`, with the code `Failure.Multiple`. `Result.CombineAll` returns it.                      |
 
 ## Creating and matching results
@@ -117,6 +119,31 @@ Result<User> user = FindUser(id)
 
 The non-generic `Result` has the same three members; its `Tap` takes a delegate with no value. `MapFailure` throws
 `ArgumentNullException` if its delegate returns `null`.
+
+## Kinds of failure
+
+`NotFoundFailure`, `ConflictFailure` and `UnauthorizedFailure` are plain `Failure`s with a name for what went wrong, and
+`ValidationFailure` also holds the messages for each field. Match on the kind, for example to choose an HTTP status:
+
+```csharp
+Result<User> user = FindUser(id);   // new NotFoundFailure("User.NotFound", "No such user.")
+
+int status = user switch
+{
+    User => 200,
+    NotFoundFailure => 404,
+    ConflictFailure => 409,
+    UnauthorizedFailure => 401,
+    ValidationFailure => 422,
+    Failure => 500,
+};
+
+Result<Order> order = ValidationFailure.ForField("Quantity", "Must be positive.");
+```
+
+Derive a record from a kind for a more specific failure, such as `record UserNotFound() : NotFoundFailure("User.NotFound",
+"No such user.")`; it still matches `NotFoundFailure`. Like every `Failure`, none of them can be the value type of a
+`Result<T>` (`CSPP0001`). Two kinds with the same code and error are not equal.
 
 ## Turning exceptions into failures
 
