@@ -159,8 +159,19 @@ Result<Receipt> receipt = await FindOrderAsync(id)          // Task<Result<Order
     .BindAsync(order => ChargeAsync(order, cancellationToken)); // Task<Result<Receipt>> ChargeAsync(...)
 ```
 
-The delegates don't take a `CancellationToken`; to cancel a step, pass the token in from the enclosing method, as
-above. A `null` delegate or task throws `ArgumentNullException` when the member is called, not when its task is awaited.
+The other members work on a `Task<Result<T>>` too, so a chain doesn't stop after the first `await`: `Tap`, `TapAsync`,
+`TapFailure`, `MapFailure`, `Ensure`, `ToResult` and `GetValueOrDefault`. The non-generic `Result` and `Task<Result>`
+have `Map`, `Bind`, `Match`, `Tap`, `TapFailure`, `MapFailure` and the `Async` versions of the steps that take
+asynchronous delegates. `ValueTask<Result<T>>` has `Map`, `Bind` and `Match`.
+
+A step that needs a `CancellationToken` can take it as an argument, so the delegate doesn't have to capture it:
+
+```csharp
+Result<Receipt> receipt = await FindOrderAsync(id)
+    .BindAsync((order, token) => ChargeAsync(order, token), cancellationToken);
+```
+
+A `null` delegate or task throws `ArgumentNullException` when the member is called, not when its task is awaited.
 
 ## The non-generic `Result`
 
