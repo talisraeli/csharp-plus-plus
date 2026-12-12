@@ -9,6 +9,7 @@ A `Result` type for returning success or failure without throwing exceptions. It
 | `Result<T>`        | A union of a `T` value or `Failure`.                                                                                                       |
 | `Success`          | A singleton, obtained through `Result.Success`, marking success for the non-generic `Result`.                                              |
 | `Failure`          | A `Code` and an `Error` message, neither null nor whitespace. Predefined: `Failure.Unknown`, `Failure.Uninitialized`, `Failure.Exception`. |
+| `ExceptionFailure` | A `Failure` with the code `Failure.Exception` that keeps the thrown exception in `Cause`. `Result.Try` returns it.                       |
 | `AggregateFailure` | A `Failure` holding several failures in `Failures`, with the code `Failure.Multiple`. `Result.CombineAll` returns it.                      |
 
 ## Creating and matching results
@@ -121,8 +122,9 @@ The non-generic `Result` has the same three members; its `Tap` takes a delegate 
 ## Turning exceptions into failures
 
 To call code that throws, such as `int.Parse` or a file API, use `Result.Try`. It returns the value, or a failure if the
-code throws. The failure is `Failure.Exception`, unless you pass `onException`, which receives the exception and returns
-the failure to use, for example after logging it:
+code throws. The failure is an `ExceptionFailure`, which has the code `Failure.Exception` and keeps the exception in
+`Cause`, unless you pass `onException`, which receives the exception and returns the failure to use, for example after
+logging it:
 
 ```csharp
 Result<int> parsed = Result.Try(() => int.Parse(text));
@@ -142,8 +144,9 @@ Result saved = Result.Try(
 Result<string> content = await Result.TryAsync(() => File.ReadAllTextAsync(path, cancellationToken));
 ```
 
-`Try` catches every exception, including `OperationCanceledException`. `TryAsync` catches every exception except
-`OperationCanceledException`, so a cancelled operation still ends as cancelled. A lambda that assigns a value, such as
+**`Try` and `TryAsync` differ on cancellation.** `Try` catches every exception, including `OperationCanceledException`.
+`TryAsync` catches every exception except `OperationCanceledException`, so a cancelled operation still ends as
+cancelled. Pass `onException` to `Try` and rethrow there if cancellation must propagate. A lambda that assigns a value, such as
 `() => done = true`, returns that value and so creates a `Result<T>`; write `() => { done = true; }` for a `Result`.
 `onException` must not return `null`.
 

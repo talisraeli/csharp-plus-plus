@@ -392,6 +392,11 @@ public partial class ResultExtensionsTests
         return Validate(value).Map(() => value);
     }
 
+    private static Failure? FailureOf(Result result)
+    {
+        return result.TryGetValue(out Failure? failure) ? failure : null;
+    }
+
     private static Failure? FailureOf<T>(Result<T> result)
     {
         return result.TryGetValue(out Failure? failure) ? failure : null;
