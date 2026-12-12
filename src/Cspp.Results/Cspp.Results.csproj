@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <PackageId>Cspp.Results</PackageId>
+    <!-- Turns on the trimming and Native AOT analyzers, so the library stays usable in such apps. -->
+    <IsAotCompatible>true</IsAotCompatible>
     <!-- Local packs only. The release workflow sets the version from the v* tag. -->
     <Version>0.0.0</Version>
     <Authors>Tal Israeli</Authors>
