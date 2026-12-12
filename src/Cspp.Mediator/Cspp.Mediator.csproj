@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>Cspp.Mediator</PackageId>
+    <!-- Local packs only. The release workflow sets the version from the v* tag. -->
+    <Version>0.0.0</Version>
+    <Authors>Tal Israeli</Authors>
+    <Description>A small CQRS toolkit with no dependencies: command and query handler interfaces, decorators for cross-cutting concerns, handler discovery, and an optional sender.</Description>
+    <PackageTags>cqrs;mediator;command;query;decorator</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/talisraeli/csharp-plus-plus</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/talisraeli/csharp-plus-plus.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+</Project>

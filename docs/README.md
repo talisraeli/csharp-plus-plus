@@ -4,6 +4,7 @@
 
 - [Cspp.Results](results.md): the `Result` types, creating and matching results, and chaining steps with `Map` and
   `Bind`.
+- [Cspp.Mediator](mediator.md): commands, queries, handlers and decorators, with no dependencies.
 - [Analyzers](analyzers.md): the compile-time checks shipped with the package (CSPP0001, CSPP0002, CSPP0003).
 - [Benchmarks](benchmarks.md): performance compared with other result libraries, and how to run the benchmarks.
 
