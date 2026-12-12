@@ -118,6 +118,23 @@ Result<User> user = FindUser(id)
 The non-generic `Result` has the same three members; its `Tap` takes a delegate with no value. `MapFailure` throws
 `ArgumentNullException` if its delegate returns `null`.
 
+## Recovering, extracting and combining values
+
+```csharp
+Result<int> port = ReadPort(config).Recover(8080);                       // a failure becomes a success
+Result<User> user = FromCache(id).OrElse(failure => FromDatabase(id));   // try another source
+int value = Parse(text).GetValueOrThrow();                               // throws FailureException on a failure
+Result<User> found = Result.From(users.FirstOrDefault(), new Failure("User.NotFound", "No such user."));
+Result<(int First, string Second)> both = Parse(a).Zip(Name(b));         // the first failure wins
+Result<int> flat = nested.Flatten();                                     // Result<Result<int>> to Result<int>
+
+result.Match(value => Console.WriteLine(value), failure => logger.LogWarning(failure.Error));
+```
+
+`Result.From` takes a nullable reference or a nullable value. `FailureException` holds the failure in `Failure`, and
+`Result.ThrowIfFailure()` throws it for the non-generic `Result`. Use `Result.CombineAll` instead of `Zip` to report
+every failure.
+
 ## Turning exceptions into failures
 
 To call code that throws, such as `int.Parse` or a file API, use `Result.Try`. It returns the value, or a failure if the
