@@ -155,6 +155,48 @@ public partial class ResultExtensionsTests
     }
 
     [Test]
+    public void CombineAll_WithAggregateFailure_FlattensIt()
+    {
+        Result inner = Result.CombineAll(ParseFailure, NegativeFailure);
+
+        Result combined = Result.CombineAll(inner, Failure.Unknown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(combined.TryGetValue(out Failure? failure), Is.True);
+            Assert.That(
+                ((AggregateFailure)failure!).Failures,
+                Is.EqualTo(new[] { ParseFailure, NegativeFailure, Failure.Unknown }));
+        }
+    }
+
+    [Test]
+    public void CombineAll_WithOnlyAnAggregateFailure_ReturnsThatAggregate()
+    {
+        Result inner = Result.CombineAll(ParseFailure, NegativeFailure);
+
+        Result combined = Result.CombineAll(inner, Result.Success);
+
+        Assert.That(combined, Is.EqualTo(inner));
+    }
+
+    [Test]
+    public void CombineAll_OfValuesWithAggregateFailure_FlattensIt()
+    {
+        Result<int> inner = new AggregateFailure([ParseFailure, NegativeFailure]);
+
+        Result<IReadOnlyList<int>> combined = Result.CombineAll(inner, 1, (Result<int>)Failure.Unknown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(combined.TryGetValue(out Failure? failure), Is.True);
+            Assert.That(
+                ((AggregateFailure)failure!).Failures,
+                Is.EqualTo(new[] { ParseFailure, NegativeFailure, Failure.Unknown }));
+        }
+    }
+
+    [Test]
     public void CombineAll_WithNullResults_ThrowsArgumentNullException()
     {
         Assert.That(
