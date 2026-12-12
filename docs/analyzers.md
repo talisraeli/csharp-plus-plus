@@ -1,13 +1,14 @@
 # Analyzers
 
 The `Cspp.Results` package includes a Roslyn analyzer, so these checks run in every project that references it without
-a separate package. All of them report compile errors.
+a separate package. CSPP0001 to CSPP0003 report compile errors; CSPP0004 is a warning.
 
 | ID                                                          | Reports                                                        |
 |-------------------------------------------------------------|----------------------------------------------------------------|
 | [CSPP0001](#cspp0001-result-of-failure)                     | A `Result<T>` whose `T` is `Failure` or derives from it.       |
 | [CSPP0002](#cspp0002-map-returns-a-failure)                 | A `Map` delegate that returns a `Failure`.                     |
 | [CSPP0003](#cspp0003-a-failure-becomes-a-success-value)     | A `Failure` cast to a broader type, becoming a success value.  |
+| [CSPP0004](#cspp0004-a-result-must-not-be-ignored)          | A call whose `Result` is dropped, so a failure goes unnoticed. |
 
 ## CSPP0001: Result of Failure
 
@@ -69,3 +70,23 @@ wherever they are written: assignments, return values, lambdas such as a `Bind` 
 It only sees a value that is a `Failure` where the conversion is written. A value that reaches it typed as `object` or
 as a type parameter, such as one stored in an `object` variable first or passed through a generic helper like
 `Wrap<object>(Failure.Unknown)`, is out of its reach. When `T` is itself a `Failure`, CSPP0001 reports the type instead.
+
+## CSPP0004: A Result must not be ignored
+
+A call that returns a `Result` or `Result<T>` reports failure through that value. Used as a statement, the value is
+dropped and a failure is silent. This is a warning, because ignoring a result is sometimes intended:
+
+```csharp
+Save();               // CSPP0004 warning
+await SaveAsync();    // CSPP0004 warning
+Load().Map(Format);   // CSPP0004 warning
+
+Result saved = Save();           // checked later
+if (Save().IsFailure) { ... }    // checked
+_ = Save();                      // ignored on purpose, not reported
+```
+
+It reports a call, or the `await` of a call, that is a whole statement and returns a `Result` or `Result<T>`, or a
+`Task` or `ValueTask` that completes with one. A task that isn't awaited, such as `SaveAsync();`, is not reported
+because it isn't clear that the result is meant to be dropped. Code in generated files isn't analyzed. There is no code
+fix yet; discard with `_ =` or handle the result.

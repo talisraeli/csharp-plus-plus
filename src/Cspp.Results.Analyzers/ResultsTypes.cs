@@ -8,11 +8,13 @@ namespace Cspp.Results.Analyzers;
 internal sealed class ResultsTypes
 {
     private const string ResultMetadataName = "Cspp.Results.Result`1";
+    private const string NonGenericResultMetadataName = "Cspp.Results.Result";
     private const string FailureMetadataName = "Cspp.Results.Failure";
     private const string ResultExtensionsMetadataName = "Cspp.Results.ResultExtensions";
     private const string TaskMetadataName = "System.Threading.Tasks.Task`1";
     private const string ValueTaskMetadataName = "System.Threading.Tasks.ValueTask`1";
 
+    private readonly INamedTypeSymbol? nonGenericResult;
     private readonly INamedTypeSymbol? task;
     private readonly INamedTypeSymbol? valueTask;
 
@@ -20,12 +22,14 @@ internal sealed class ResultsTypes
         INamedTypeSymbol result,
         INamedTypeSymbol failure,
         INamedTypeSymbol? resultExtensions,
+        INamedTypeSymbol? nonGenericResult,
         INamedTypeSymbol? task,
         INamedTypeSymbol? valueTask)
     {
         Result = result;
         Failure = failure;
         ResultExtensions = resultExtensions;
+        this.nonGenericResult = nonGenericResult;
         this.task = task;
         this.valueTask = valueTask;
     }
@@ -58,6 +62,7 @@ internal sealed class ResultsTypes
                 result,
                 failure,
                 compilation.GetTypeByMetadataName(ResultExtensionsMetadataName),
+                compilation.GetTypeByMetadataName(NonGenericResultMetadataName),
                 compilation.GetTypeByMetadataName(TaskMetadataName),
                 compilation.GetTypeByMetadataName(ValueTaskMetadataName));
     }
@@ -118,6 +123,30 @@ internal sealed class ResultsTypes
     public bool IsResultOfFailure(ITypeSymbol type)
     {
         return GetResultValueType(type) is { } valueType && IsFailure(valueType);
+    }
+
+    /// <summary>
+    /// Determines whether <paramref name="type" /> is the non-generic <c>Result</c> or a <c>Result&lt;T&gt;</c>.
+    /// </summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true" /> if <paramref name="type" /> is a result type.</returns>
+    public bool IsResult(ITypeSymbol type)
+    {
+        return GetResultValueType(type) is not null
+            || (nonGenericResult is not null && SymbolEqualityComparer.Default.Equals(type, nonGenericResult));
+    }
+
+    /// <summary>
+    /// Determines whether <paramref name="type" /> is a <c>Task&lt;T&gt;</c> or <c>ValueTask&lt;T&gt;</c> whose
+    /// <c>T</c> is a result type.
+    /// </summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true" /> if <paramref name="type" /> is a task of a result.</returns>
+    public bool IsTaskOfResult(ITypeSymbol type)
+    {
+        return type is INamedTypeSymbol { TypeArguments.Length: 1 } named
+            && IsTask(named.OriginalDefinition)
+            && IsResult(named.TypeArguments[0]);
     }
 
     private bool IsTask(INamedTypeSymbol definition)
