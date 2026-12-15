@@ -5,12 +5,6 @@ namespace Cspp.Results.Tests;
 /// </content>
 public partial class ResultExtensionsTests
 {
-    private static readonly Task<Result<int>> Completed42 = Task.FromResult<Result<int>>(42);
-
-    private static readonly Task<Result<int>> CompletedDoubled = Task.FromResult<Result<int>>(84);
-
-    private static readonly Task<string> CompletedDescription = Task.FromResult("done");
-
     [Test]
     public async Task MapAsync_OnSuccess_ReturnsMappedValue()
     {
@@ -381,9 +375,9 @@ public partial class ResultExtensionsTests
     [Test]
     public void BindAsyncOnTask_OnCompletedSuccess_ReturnsTaskFromBind()
     {
-        Task<Result<int>> bound = Completed42.BindAsync(static _ => CompletedDoubled);
+        Task<Result<int>> bound = Completed.FortyTwo.BindAsync(static _ => Completed.Doubled);
 
-        Assert.That(bound, Is.SameAs(CompletedDoubled));
+        Assert.That(bound, Is.SameAs(Completed.Doubled));
     }
 
     [Test]
@@ -407,11 +401,11 @@ public partial class ResultExtensionsTests
     [Test]
     public void MatchAsyncOnTask_OnCompletedSuccess_ReturnsTaskFromOnSuccess()
     {
-        Task<string> message = Completed42.MatchAsync(
-            static _ => CompletedDescription,
+        Task<string> message = Completed.FortyTwo.MatchAsync(
+            static _ => Completed.Description,
             static _ => Task.FromResult("failure"));
 
-        Assert.That(message, Is.SameAs(CompletedDescription));
+        Assert.That(message, Is.SameAs(Completed.Description));
     }
 
     [Test]
@@ -427,7 +421,7 @@ public partial class ResultExtensionsTests
     {
         Func<int, Task<Result<int>>> bind = _ => throw new InvalidOperationException("Bind failed.");
 
-        Task<Result<int>> bound = Completed42.BindAsync(bind);
+        Task<Result<int>> bound = Completed.FortyTwo.BindAsync(bind);
 
         using (Assert.EnterMultipleScope())
         {
@@ -441,7 +435,7 @@ public partial class ResultExtensionsTests
     {
         Func<int, Task<int>> map = _ => throw new InvalidOperationException("Map failed.");
 
-        Task<Result<int>> mapped = Completed42.MapAsync(map);
+        Task<Result<int>> mapped = Completed.FortyTwo.MapAsync(map);
 
         using (Assert.EnterMultipleScope())
         {
@@ -455,7 +449,7 @@ public partial class ResultExtensionsTests
     {
         Func<int, Task<string>> onSuccess = _ => throw new InvalidOperationException("Match failed.");
 
-        Task<string> message = Completed42.MatchAsync(onSuccess, DescribeFailureAsync);
+        Task<string> message = Completed.FortyTwo.MatchAsync(onSuccess, DescribeFailureAsync);
 
         using (Assert.EnterMultipleScope())
         {
@@ -469,7 +463,7 @@ public partial class ResultExtensionsTests
     {
         Func<int, Task<Result<int>>> bind = _ => throw new OperationCanceledException();
 
-        Task<Result<int>> bound = Completed42.BindAsync(bind);
+        Task<Result<int>> bound = Completed.FortyTwo.BindAsync(bind);
 
         Assert.That(bound.IsCanceled, Is.True);
     }
@@ -479,7 +473,7 @@ public partial class ResultExtensionsTests
     {
         Func<int, Task<Result<int>>> bind = _ => null!;
 
-        Task<Result<int>> bound = Completed42.BindAsync(bind);
+        Task<Result<int>> bound = Completed.FortyTwo.BindAsync(bind);
 
         using (Assert.EnterMultipleScope())
         {
@@ -516,7 +510,7 @@ public partial class ResultExtensionsTests
             int completed = 0;
             for (int i = 0; i < iterations; i++)
             {
-                if (Completed42.BindAsync(static _ => CompletedDoubled).IsCompletedSuccessfully)
+                if (Completed.FortyTwo.BindAsync(static _ => Completed.Doubled).IsCompletedSuccessfully)
                 {
                     completed++;
                 }
@@ -536,9 +530,9 @@ public partial class ResultExtensionsTests
             int completed = 0;
             for (int i = 0; i < iterations; i++)
             {
-                Task<string> message = Completed42.MatchAsync(
-                    static _ => CompletedDescription,
-                    static _ => CompletedDescription);
+                Task<string> message = Completed.FortyTwo.MatchAsync(
+                    static _ => Completed.Description,
+                    static _ => Completed.Description);
                 if (message.IsCompletedSuccessfully)
                 {
                     completed++;
@@ -590,5 +584,16 @@ public partial class ResultExtensionsTests
     private static Failure? FailureOf<T>(Result<T> result)
     {
         return result.TryGetValue(out Failure? failure) ? failure : null;
+    }
+
+    // Tasks that have already completed, shared so the tests can check that a member returns the step's own task. They
+    // live outside the fixture because tasks are disposable and the fixture would have to dispose them (NUnit1032).
+    private static class Completed
+    {
+        public static Task<Result<int>> FortyTwo { get; } = Task.FromResult<Result<int>>(42);
+
+        public static Task<Result<int>> Doubled { get; } = Task.FromResult<Result<int>>(84);
+
+        public static Task<string> Description { get; } = Task.FromResult("done");
     }
 }
