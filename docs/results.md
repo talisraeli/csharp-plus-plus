@@ -9,6 +9,7 @@ A `Result` type for returning success or failure without throwing exceptions. It
 | `Result<T>`        | A union of a `T` value or `Failure`.                                                                                                       |
 | `Success`          | A singleton, obtained through `Result.Success`, marking success for the non-generic `Result`.                                              |
 | `Failure`          | A `Code` and an `Error` message, neither null nor whitespace. Predefined: `Failure.Unknown`, `Failure.Uninitialized`, `Failure.Exception`. |
+| `ExceptionFailure` | A `Failure` with the code `Failure.Exception` that keeps the thrown exception in `Cause`. `Result.Try` returns it.                       |
 | `AggregateFailure` | A `Failure` holding several failures in `Failures`, with the code `Failure.Multiple`. `Result.CombineAll` returns it.                      |
 
 ## Creating and matching results
@@ -99,8 +100,13 @@ string message = checkedAll switch
 };
 ```
 
-`CombineAll` returns a single failure unchanged, and an `AggregateFailure` only when more than one result fails. Two
-aggregate failures are equal when they hold equal failures in the same order.
+`CombineAll` returns a single failure unchanged, and an `AggregateFailure` only when more than one failure results. An
+`AggregateFailure` among the failures is flattened into the new one, so aggregates never nest. Two aggregate failures
+are equal when they hold equal failures in the same order.
+
+Results passed as arguments, or as a span, go to overloads that take a `ReadOnlySpan`. These don't allocate unless they
+return the list of values or an `AggregateFailure`, so `Result.Combine(ValidateName(name), ValidateEmail(email))` is
+free on success. A collection, such as a list or a LINQ query, goes to the overloads that take an `IEnumerable`.
 
 ## Side effects and changing a failure
 
@@ -118,11 +124,29 @@ Result<User> user = FindUser(id)
 The non-generic `Result` has the same three members; its `Tap` takes a delegate with no value. `MapFailure` throws
 `ArgumentNullException` if its delegate returns `null`.
 
+## Recovering, extracting and combining values
+
+```csharp
+Result<int> port = ReadPort(config).Recover(8080);                       // a failure becomes a success
+Result<User> user = FromCache(id).OrElse(failure => FromDatabase(id));   // try another source
+int value = Parse(text).GetValueOrThrow();                               // throws FailureException on a failure
+Result<User> found = Result.From(users.FirstOrDefault(), new Failure("User.NotFound", "No such user."));
+Result<(int First, string Second)> both = Parse(a).Zip(Name(b));         // the first failure wins
+Result<int> flat = nested.Flatten();                                     // Result<Result<int>> to Result<int>
+
+result.Match(value => Console.WriteLine(value), failure => logger.LogWarning(failure.Error));
+```
+
+`Result.From` takes a nullable reference or a nullable value. `FailureException` holds the failure in `Failure`, and
+`Result.ThrowIfFailure()` throws it for the non-generic `Result`. Use `Result.CombineAll` instead of `Zip` to report
+every failure.
+
 ## Turning exceptions into failures
 
 To call code that throws, such as `int.Parse` or a file API, use `Result.Try`. It returns the value, or a failure if the
-code throws. The failure is `Failure.Exception`, unless you pass `onException`, which receives the exception and returns
-the failure to use, for example after logging it:
+code throws. The failure is an `ExceptionFailure`, which has the code `Failure.Exception` and keeps the exception in
+`Cause`, unless you pass `onException`, which receives the exception and returns the failure to use, for example after
+logging it:
 
 ```csharp
 Result<int> parsed = Result.Try(() => int.Parse(text));
@@ -142,8 +166,9 @@ Result saved = Result.Try(
 Result<string> content = await Result.TryAsync(() => File.ReadAllTextAsync(path, cancellationToken));
 ```
 
-`Try` catches every exception, including `OperationCanceledException`. `TryAsync` catches every exception except
-`OperationCanceledException`, so a cancelled operation still ends as cancelled. A lambda that assigns a value, such as
+**`Try` and `TryAsync` differ on cancellation.** `Try` catches every exception, including `OperationCanceledException`.
+`TryAsync` catches every exception except `OperationCanceledException`, so a cancelled operation still ends as
+cancelled. Pass `onException` to `Try` and rethrow there if cancellation must propagate. A lambda that assigns a value, such as
 `() => done = true`, returns that value and so creates a `Result<T>`; write `() => { done = true; }` for a `Result`.
 `onException` must not return `null`.
 
@@ -159,8 +184,19 @@ Result<Receipt> receipt = await FindOrderAsync(id)          // Task<Result<Order
     .BindAsync(order => ChargeAsync(order, cancellationToken)); // Task<Result<Receipt>> ChargeAsync(...)
 ```
 
-The delegates don't take a `CancellationToken`; to cancel a step, pass the token in from the enclosing method, as
-above. A `null` delegate or task throws `ArgumentNullException` when the member is called, not when its task is awaited.
+The other members work on a `Task<Result<T>>` too, so a chain doesn't stop after the first `await`: `Tap`, `TapAsync`,
+`TapFailure`, `MapFailure`, `Ensure`, `ToResult` and `GetValueOrDefault`. The non-generic `Result` and `Task<Result>`
+have `Map`, `Bind`, `Match`, `Tap`, `TapFailure`, `MapFailure` and the `Async` versions of the steps that take
+asynchronous delegates. `ValueTask<Result<T>>` has `Map`, `Bind` and `Match`.
+
+A step that needs a `CancellationToken` can take it as an argument, so the delegate doesn't have to capture it:
+
+```csharp
+Result<Receipt> receipt = await FindOrderAsync(id)
+    .BindAsync((order, token) => ChargeAsync(order, token), cancellationToken);
+```
+
+A `null` delegate or task throws `ArgumentNullException` when the member is called, not when its task is awaited.
 
 ## The non-generic `Result`
 

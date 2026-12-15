@@ -28,8 +28,9 @@ public record Failure
         "The result was not initialized with a value or a failure.");
 
     /// <summary>
-    /// The failure <c>Result.Try</c> and <c>Result.TryAsync</c> return when the code they run throws and the caller
-    /// passes no <c>onException</c> delegate.
+    /// The code and message of the failure <c>Result.Try</c> and <c>Result.TryAsync</c> return when the code they run
+    /// throws and the caller passes no <c>onException</c> delegate. The failure itself is an
+    /// <see cref="ExceptionFailure" />, which also holds the exception; this one is for its <see cref="Code" />.
     /// </summary>
     public static readonly Failure Exception = new(
         Join(".", nameof(Failure), nameof(Exception)),
