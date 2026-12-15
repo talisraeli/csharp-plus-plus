@@ -356,6 +356,195 @@ public partial class ResultExtensionsTests
         Assert.That(message, Is.EqualTo(expected));
     }
 
+    [Test]
+    public async Task MapAsyncOnTask_OnCompletedSuccess_ReturnsMappedValue()
+    {
+        Result<int> mapped = await Task.FromResult(Parse("21")).MapAsync(DoubleAsync);
+
+        Assert.That(mapped.GetValueOrDefault(), Is.EqualTo(42));
+    }
+
+    [Test]
+    public async Task MapAsyncOnTask_OnCompletedFailure_ReturnsSameFailure()
+    {
+        Result<int> mapped = await Task.FromResult(Parse("abc")).MapAsync(DoubleAsync);
+
+        Assert.That(FailureOf(mapped), Is.SameAs(ParseFailure));
+    }
+
+    [Test]
+    public void BindAsyncOnTask_OnCompletedSuccess_ReturnsTaskFromBind()
+    {
+        Task<Result<int>> bound = Completed.FortyTwo.BindAsync(static _ => Completed.Doubled);
+
+        Assert.That(bound, Is.SameAs(Completed.Doubled));
+    }
+
+    [Test]
+    public async Task BindAsyncOnTask_OnCompletedFailure_ReturnsSameFailureWithoutCallingBind()
+    {
+        bool called = false;
+
+        Result<int> bound = await Task.FromResult(Parse("abc")).BindAsync(value =>
+        {
+            called = true;
+            return PositiveAsync(value);
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FailureOf(bound), Is.SameAs(ParseFailure));
+            Assert.That(called, Is.False);
+        }
+    }
+
+    [Test]
+    public void MatchAsyncOnTask_OnCompletedSuccess_ReturnsTaskFromOnSuccess()
+    {
+        Task<string> message = Completed.FortyTwo.MatchAsync(
+            static _ => Completed.Description,
+            static _ => Task.FromResult("failure"));
+
+        Assert.That(message, Is.SameAs(Completed.Description));
+    }
+
+    [Test]
+    public async Task MatchAsyncOnTask_OnCompletedFailure_CallsOnFailureWithFailure()
+    {
+        string message = await Task.FromResult(Parse("abc")).MatchAsync(DescribeValueAsync, DescribeFailureAsync);
+
+        Assert.That(message, Is.EqualTo("failure Parse.Invalid"));
+    }
+
+    [Test]
+    public void BindAsyncOnTask_OnCompletedTaskWhenBindThrows_ReturnsFaultedTask()
+    {
+        Func<int, Task<Result<int>>> bind = _ => throw new InvalidOperationException("Bind failed.");
+
+        Task<Result<int>> bound = Completed.FortyTwo.BindAsync(bind);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bound.IsFaulted, Is.True);
+            Assert.That(bound.Exception?.InnerException, Is.TypeOf<InvalidOperationException>());
+        }
+    }
+
+    [Test]
+    public void MapAsyncOnTask_OnCompletedTaskWhenMapThrows_ReturnsFaultedTask()
+    {
+        Func<int, Task<int>> map = _ => throw new InvalidOperationException("Map failed.");
+
+        Task<Result<int>> mapped = Completed.FortyTwo.MapAsync(map);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(mapped.IsFaulted, Is.True);
+            Assert.That(mapped.Exception?.InnerException, Is.TypeOf<InvalidOperationException>());
+        }
+    }
+
+    [Test]
+    public void MatchAsyncOnTask_OnCompletedTaskWhenOnSuccessThrows_ReturnsFaultedTask()
+    {
+        Func<int, Task<string>> onSuccess = _ => throw new InvalidOperationException("Match failed.");
+
+        Task<string> message = Completed.FortyTwo.MatchAsync(onSuccess, DescribeFailureAsync);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(message.IsFaulted, Is.True);
+            Assert.That(message.Exception?.InnerException, Is.TypeOf<InvalidOperationException>());
+        }
+    }
+
+    [Test]
+    public void BindAsyncOnTask_OnCompletedTaskWhenBindIsCancelled_ReturnsCancelledTask()
+    {
+        Func<int, Task<Result<int>>> bind = _ => throw new OperationCanceledException();
+
+        Task<Result<int>> bound = Completed.FortyTwo.BindAsync(bind);
+
+        Assert.That(bound.IsCanceled, Is.True);
+    }
+
+    [Test]
+    public void BindAsyncOnTask_OnCompletedTaskWhenBindReturnsNull_ReturnsFaultedTask()
+    {
+        Func<int, Task<Result<int>>> bind = _ => null!;
+
+        Task<Result<int>> bound = Completed.FortyTwo.BindAsync(bind);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bound.IsFaulted, Is.True);
+            Assert.That(bound.Exception?.InnerException, Is.TypeOf<NullReferenceException>());
+        }
+    }
+
+    [Test]
+    public void BindAsyncOnTask_OnFaultedTask_ReturnsFaultedTaskWithoutCallingBind()
+    {
+        Task<Result<int>> task = Task.FromException<Result<int>>(new InvalidOperationException("Parse failed."));
+        bool called = false;
+
+        Task<Result<int>> bound = task.BindAsync(value =>
+        {
+            called = true;
+            return PositiveAsync(value);
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(bound.IsFaulted, Is.True);
+            Assert.That(bound.Exception?.InnerException, Is.TypeOf<InvalidOperationException>());
+            Assert.That(called, Is.False);
+        }
+    }
+
+    [Test]
+    public void BindAsyncOnTask_OnCompletedTask_DoesNotAllocate()
+    {
+        static int Run(int iterations)
+        {
+            int completed = 0;
+            for (int i = 0; i < iterations; i++)
+            {
+                if (Completed.FortyTwo.BindAsync(static _ => Completed.Doubled).IsCompletedSuccessfully)
+                {
+                    completed++;
+                }
+            }
+
+            return completed;
+        }
+
+        Assert.That(Allocations.Fewest(static () => Run(10_000)), Is.Zero);
+    }
+
+    [Test]
+    public void MatchAsyncOnTask_OnCompletedTask_DoesNotAllocate()
+    {
+        static int Run(int iterations)
+        {
+            int completed = 0;
+            for (int i = 0; i < iterations; i++)
+            {
+                Task<string> message = Completed.FortyTwo.MatchAsync(
+                    static _ => Completed.Description,
+                    static _ => Completed.Description);
+                if (message.IsCompletedSuccessfully)
+                {
+                    completed++;
+                }
+            }
+
+            return completed;
+        }
+
+        Assert.That(Allocations.Fewest(static () => Run(10_000)), Is.Zero);
+    }
+
     // Each helper yields first, so the members under test await a task that hasn't completed yet.
     private static async Task<Result<int>> ParseAsync(string text)
     {
@@ -400,5 +589,16 @@ public partial class ResultExtensionsTests
     private static Failure? FailureOf<T>(Result<T> result)
     {
         return result.TryGetValue(out Failure? failure) ? failure : null;
+    }
+
+    // Tasks that have already completed, shared so the tests can check that a member returns the step's own task. They
+    // live outside the fixture because tasks are disposable and the fixture would have to dispose them (NUnit1032).
+    private static class Completed
+    {
+        public static Task<Result<int>> FortyTwo { get; } = Task.FromResult<Result<int>>(42);
+
+        public static Task<Result<int>> Doubled { get; } = Task.FromResult<Result<int>>(84);
+
+        public static Task<string> Description { get; } = Task.FromResult("done");
     }
 }

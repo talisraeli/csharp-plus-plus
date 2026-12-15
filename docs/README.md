@@ -6,6 +6,7 @@
   `Bind`.
 - [Cspp.Results.AspNetCore](aspnetcore.md): returning results from minimal APIs as `ProblemDetails`, with OpenAPI
   metadata and an endpoint filter.
+- [Cspp.Mediator](mediator.md): commands, queries, handlers and decorators, with no dependencies.
 - [Analyzers](analyzers.md): the compile-time checks shipped with the package (CSPP0001, CSPP0002, CSPP0003).
 - [Benchmarks](benchmarks.md): performance compared with other result libraries, and how to run the benchmarks.
 
