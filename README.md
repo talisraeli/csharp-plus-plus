@@ -9,7 +9,7 @@ Small building blocks that extend C# with patterns found in other languages.
 ## Cspp.Results
 
 A `Result` type for returning success or failure without throwing exceptions, built on C# union types. It needs
-.NET 11 (`net11.0`).
+.NET 11 (`net11.0`), a Standard Term Support release that is supported until November 2028.
 
 ```sh
 dotnet add package Cspp.Results

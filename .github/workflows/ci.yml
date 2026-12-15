@@ -19,7 +19,11 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
 
@@ -29,6 +33,10 @@ jobs:
 
       - name: Restore
         run: dotnet restore CSharpPlusPlus.slnx
+
+      - name: Check formatting
+        if: matrix.os == 'ubuntu-latest'
+        run: dotnet format CSharpPlusPlus.slnx --verify-no-changes --no-restore
 
       - name: Build
         run: dotnet build CSharpPlusPlus.slnx -c Release --no-restore
@@ -40,6 +48,7 @@ jobs:
           --results-directory TestResults
 
       - name: Pack
+        if: matrix.os == 'ubuntu-latest'
         run: |
           dotnet pack src/Cspp.Results/Cspp.Results.csproj -c Release --no-build -o artifacts
           dotnet pack src/Cspp.Mediator/Cspp.Mediator.csproj -c Release --no-build -o artifacts
@@ -47,16 +56,18 @@ jobs:
       # The analyzer DLL is picked up from the analyzer's build output, so a pack that runs before
       # that output exists silently ships a package without CSPP0001.
       - name: Verify package contents
+        if: matrix.os == 'ubuntu-latest'
         run: unzip -l artifacts/Cspp.Results.*.nupkg | grep -q 'analyzers/dotnet/cs/Cspp.Results.Analyzers.dll'
 
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && matrix.os == 'ubuntu-latest'
         with:
           name: coverage
           path: TestResults/**/coverage.cobertura.xml
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v7
+        if: matrix.os == 'ubuntu-latest'
         with:
           name: packages
           path: artifacts/*
