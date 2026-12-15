@@ -34,7 +34,7 @@ public partial class ResultExtensionsTests
     {
         Result result = Result.Try(() => throw new InvalidOperationException());
 
-        Assert.That(result, Is.EqualTo((Result)Failure.Exception));
+        Assert.That(FailureOf(result), Is.TypeOf<ExceptionFailure>().And.Property("Code").EqualTo(Failure.Exception.Code));
     }
 
     [Test]
@@ -63,7 +63,7 @@ public partial class ResultExtensionsTests
     {
         Result result = Result.Try(() => throw new OperationCanceledException());
 
-        Assert.That(result, Is.EqualTo((Result)Failure.Exception));
+        Assert.That(FailureOf(result), Is.TypeOf<ExceptionFailure>().And.Property("Code").EqualTo(Failure.Exception.Code));
     }
 
     [Test]
@@ -103,11 +103,26 @@ public partial class ResultExtensionsTests
     }
 
     [Test]
+    public void Try_WhenActionThrowsWithoutOnException_KeepsTheException()
+    {
+        InvalidOperationException thrown = new("boom");
+
+        Result result = Result.Try(() => throw thrown);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(FailureOf(result), Is.TypeOf<ExceptionFailure>());
+            Assert.That(((ExceptionFailure)FailureOf(result)!).Cause, Is.SameAs(thrown));
+            Assert.That(FailureOf(result)!.Error, Is.EqualTo("boom"));
+        }
+    }
+
+    [Test]
     public void TryWithValue_WhenFuncThrowsWithoutOnException_ReturnsExceptionFailure()
     {
         Result<int> result = Result.Try(() => int.Parse("abc"));
 
-        Assert.That(result, Is.EqualTo((Result<int>)Failure.Exception));
+        Assert.That(FailureOf(result), Is.TypeOf<ExceptionFailure>().And.Property("Code").EqualTo(Failure.Exception.Code));
     }
 
     [Test]
@@ -135,7 +150,7 @@ public partial class ResultExtensionsTests
     {
         Result<int> result = Result.Try<int>(() => throw new OperationCanceledException());
 
-        Assert.That(result, Is.EqualTo((Result<int>)Failure.Exception));
+        Assert.That(FailureOf(result), Is.TypeOf<ExceptionFailure>().And.Property("Code").EqualTo(Failure.Exception.Code));
     }
 
     [Test]
@@ -171,7 +186,7 @@ public partial class ResultExtensionsTests
     {
         Result result = await Result.TryAsync(ThrowAfterYieldAsync);
 
-        Assert.That(result, Is.EqualTo((Result)Failure.Exception));
+        Assert.That(FailureOf(result), Is.TypeOf<ExceptionFailure>().And.Property("Code").EqualTo(Failure.Exception.Code));
     }
 
     [Test]
@@ -199,7 +214,7 @@ public partial class ResultExtensionsTests
     {
         Result result = await Result.TryAsync(() => throw new InvalidOperationException());
 
-        Assert.That(result, Is.EqualTo((Result)Failure.Exception));
+        Assert.That(FailureOf(result), Is.TypeOf<ExceptionFailure>().And.Property("Code").EqualTo(Failure.Exception.Code));
     }
 
     [Test]
@@ -252,7 +267,7 @@ public partial class ResultExtensionsTests
     {
         Result<int> result = await Result.TryAsync(ParseAfterYieldAsync);
 
-        Assert.That(result, Is.EqualTo((Result<int>)Failure.Exception));
+        Assert.That(FailureOf(result), Is.TypeOf<ExceptionFailure>().And.Property("Code").EqualTo(Failure.Exception.Code));
     }
 
     [Test]
