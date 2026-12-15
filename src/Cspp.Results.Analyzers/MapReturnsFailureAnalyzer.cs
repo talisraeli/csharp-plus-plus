@@ -7,9 +7,11 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Cspp.Results.Analyzers;
 
 /// <summary>
-/// Reports a <c>Map</c>, <c>MapAsync</c> or <c>Select</c> delegate, or the result selector of <c>SelectMany</c>, that
-/// returns a <c>Failure</c> while the mapped value type is broader, such as <c>object</c>. <c>Map</c> stores whatever the delegate returns as the success value, so the result would be a success
-/// holding a failure. When the mapped value type is itself a <c>Failure</c>, <c>CSPP0001</c> reports the call instead.
+/// Reports a <c>Map</c>, <c>MapAsync</c> or <c>Select</c> delegate, the result selector of <c>SelectMany</c>, or the
+/// code passed to <c>Result.Try</c> or <c>Result.TryAsync</c>, that returns a <c>Failure</c> while the value type is
+/// broader, such as <c>object</c>. These members store whatever the delegate returns as the success value, so the result
+/// would be a success holding a failure. When the value type is itself a <c>Failure</c>, <c>CSPP0001</c> reports the
+/// call instead.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class MapReturnsFailureAnalyzer : DiagnosticAnalyzer
@@ -23,15 +25,24 @@ public sealed class MapReturnsFailureAnalyzer : DiagnosticAnalyzer
     private const string MapAsyncMethodName = "MapAsync";
     private const string SelectMethodName = "Select";
     private const string SelectManyMethodName = "SelectMany";
+    private const string TryMethodName = "Try";
+    private const string TryAsyncMethodName = "TryAsync";
+
+    // The parameter of Try and TryAsync that holds the code to run. Their onException delegate returns a Failure on
+    // purpose, so it is not checked.
+    private const string TryCodeParameterName = "func";
+
+    private const string MapAdvice = "to fail the step, use Bind and return the failure as a Result";
+    private const string TryAdvice = "to fail without throwing, return a Result from the code instead of calling Try";
 
     private static readonly DiagnosticDescriptor Rule = new(
         DiagnosticId,
         title: "Map must not return a Failure",
-        messageFormat: "Map stores this '{0}' as a success value; to fail the step, use Bind and return the failure as a Result",
+        messageFormat: "{1} stores this '{0}' as a success value; {2}",
         category: "Usage",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
-        description: "Map wraps the value its delegate returns in the success case. A Failure returned under a broader type such as object becomes a success holding a Failure, not a failure.");
+        description: "Map and Try wrap the value their delegate returns in the success case. A Failure returned under a broader type such as object becomes a success holding a Failure, not a failure.");
 
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
@@ -63,7 +74,8 @@ public sealed class MapReturnsFailureAnalyzer : DiagnosticAnalyzer
         IMethodSymbol method = invocation.TargetMethod;
 
         // A mapped value type that is itself a Failure is reported by CSPP0001.
-        if (method.Name is not (MapMethodName or MapAsyncMethodName or SelectMethodName or SelectManyMethodName)
+        if (method.Name is not (MapMethodName or MapAsyncMethodName or SelectMethodName or SelectManyMethodName
+                or TryMethodName or TryAsyncMethodName)
             || !IsDeclaredIn(method, extensions)
             || types.GetAwaitedResultValueType(method.ReturnType) is not { } valueType
             || types.IsFailure(valueType))
@@ -71,11 +83,24 @@ public sealed class MapReturnsFailureAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        // SelectMany's first delegate returns a Result, so a Failure there is a failed step. Only its result selector, the
-        // last argument, maps a value.
-        IEnumerable<IArgumentOperation> mappingArguments = method.Name == SelectManyMethodName
-            ? [invocation.Arguments[invocation.Arguments.Length - 1]]
-            : invocation.Arguments;
+        bool isTry = method.Name is TryMethodName or TryAsyncMethodName;
+
+        // SelectMany's first delegate returns a Result, so a Failure there is a failed step. Only its result selector,
+        // the last argument, maps a value. Try and TryAsync store what their code returns; their onException delegate
+        // returns the failure for an exception, which is what it is for.
+        IEnumerable<IArgumentOperation> mappingArguments;
+        if (method.Name == SelectManyMethodName)
+        {
+            mappingArguments = [invocation.Arguments[invocation.Arguments.Length - 1]];
+        }
+        else if (isTry)
+        {
+            mappingArguments = invocation.Arguments.Where(argument => argument.Parameter?.Name == TryCodeParameterName);
+        }
+        else
+        {
+            mappingArguments = invocation.Arguments;
+        }
 
         foreach (IArgumentOperation argument in mappingArguments)
         {
@@ -89,7 +114,9 @@ public sealed class MapReturnsFailureAnalyzer : DiagnosticAnalyzer
                 context.ReportDiagnostic(Diagnostic.Create(
                     Rule,
                     returned.Syntax.GetLocation(),
-                    type.ToDisplayString()));
+                    type.ToDisplayString(),
+                    isTry ? method.Name : MapMethodName,
+                    isTry ? TryAdvice : MapAdvice));
             }
         }
     }

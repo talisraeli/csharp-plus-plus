@@ -45,6 +45,12 @@ public class MapReturnsFailureAnalyzerTests
     [TestCase("var selected = from x in Wrap(1) select (object)Failure.Unknown;", "Failure.Unknown")]
     [TestCase("var selected = Wrap(1).Select<int, object>(_ => Failure.Unknown);", "Failure.Unknown")]
     [TestCase("var combined = from x in Wrap(1) from y in Wrap(2) select (object)Failure.Unknown;", "Failure.Unknown")]
+    [TestCase("var tried = Result.Try<object>(() => Failure.Unknown);", "Failure.Unknown")]
+    [TestCase("var tried = Result.Try(() => (object)Failure.Unknown);", "Failure.Unknown")]
+    [TestCase("var tried = Result.Try<object>(() => GetFailure(), _ => Failure.Unknown);", "GetFailure()")]
+    [TestCase("var tried = Result.Try<object>(onException: _ => Failure.Unknown, func: () => Failure.Unknown);", "Failure.Unknown")]
+    [TestCase("var tried = Result.TryAsync<object>(async () => { await Task.Yield(); return Failure.Unknown; });", "Failure.Unknown")]
+    [TestCase("var tried = Result.TryAsync<object>(async () => { await Task.Yield(); return GetFailure(); });", "GetFailure()")]
     public async Task Analyze_MapDelegateReturningFailure_ReportsAtReturnedExpression(string statement, string expected)
     {
         ImmutableArray<Diagnostic> diagnostics = await AnalyzeStatementAsync(statement);
@@ -68,6 +74,35 @@ public class MapReturnsFailureAnalyzerTests
                 Is.EqualTo(
                     "Map stores this 'ValidationFailure' as a success value; to fail the step, use Bind and return the failure as a Result"));
         }
+    }
+
+    [Test]
+    public async Task Analyze_TryCodeReturningFailure_ReportsTryInMessage()
+    {
+        ImmutableArray<Diagnostic> diagnostics =
+            await AnalyzeStatementAsync("var tried = Result.Try<object>(() => new ValidationFailure(\"Code\", \"Error\"));");
+
+        Diagnostic diagnostic = diagnostics.Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(diagnostic.Id, Is.EqualTo(MapReturnsFailureAnalyzer.DiagnosticId));
+            Assert.That(
+                diagnostic.GetMessage(),
+                Is.EqualTo(
+                    "Try stores this 'ValidationFailure' as a success value; to fail without throwing, return a Result from the code instead of calling Try"));
+        }
+    }
+
+    [Test]
+    public async Task Analyze_TryAsyncCodeReturningFailure_ReportsTryAsyncInMessage()
+    {
+        ImmutableArray<Diagnostic> diagnostics = await AnalyzeStatementAsync(
+            "var tried = Result.TryAsync<object>(async () => { await Task.Yield(); return new ValidationFailure(\"Code\", \"Error\"); });");
+
+        Assert.That(
+            diagnostics.Single().GetMessage(),
+            Does.StartWith("TryAsync stores this 'ValidationFailure' as a success value"));
     }
 
     [Test]
@@ -100,6 +135,11 @@ public class MapReturnsFailureAnalyzerTests
     [TestCase("var matched = WrapAsync(1).Match<int, object>(value => value, failure => failure);")]
     [TestCase("var combined = Wrap(1).SelectMany<int, int, object>(_ => Failure.Unknown, (x, y) => y);")]
     [TestCase("var combined = from x in Wrap(1) from y in Wrap(2) select x + y;")]
+    [TestCase("var tried = Result.Try<object>(() => 1, _ => Failure.Unknown);")]
+    [TestCase("var tried = Result.Try(() => Failure.Unknown.Code);")]
+    [TestCase("var tried = Result.Try(() => { }, _ => Failure.Unknown);")]
+    [TestCase("var tried = Result.TryAsync<object>(() => Task.FromResult<object>(1), _ => Failure.Unknown);")]
+    [TestCase("var tried = Result.TryAsync(() => Task.CompletedTask, _ => Failure.Unknown);")]
     public async Task Analyze_MapNotReturningFailureAsValue_ReportsNothing(string statement)
     {
         ImmutableArray<Diagnostic> diagnostics = await AnalyzeStatementAsync(statement);
