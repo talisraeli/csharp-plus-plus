@@ -39,7 +39,7 @@ public static partial class ResultExtensions
         {
             ArgumentNullException.ThrowIfNull(results);
 
-            List<T> values = [];
+            List<T> values = NewList<T>(results);
             foreach (Result<T> result in results)
             {
                 if (result.IsFailure)
@@ -55,7 +55,8 @@ public static partial class ResultExtensions
 
         /// <summary>
         /// Combines several results into one, reporting every failure: a success if every result is a success, the
-        /// failure if exactly one result fails, or an <see cref="AggregateFailure" /> holding every failure in order.
+        /// failure if exactly one result fails, or an <see cref="AggregateFailure" /> holding every failure in order. An
+        /// <see cref="AggregateFailure" /> among the failures is flattened into it.
         /// </summary>
         /// <param name="results">The results to combine. Every result is read.</param>
         /// <returns>A success, the single failure, or an <see cref="AggregateFailure" />.</returns>
@@ -79,7 +80,7 @@ public static partial class ResultExtensions
         /// <summary>
         /// Combines several results into one, reporting every failure: a success holding every value if every result is
         /// a success, the failure if exactly one result fails, or an <see cref="AggregateFailure" /> holding every
-        /// failure in order.
+        /// failure in order. An <see cref="AggregateFailure" /> among the failures is flattened into it.
         /// </summary>
         /// <param name="results">The results to combine. Every result is read.</param>
         /// <typeparam name="T">The type of the success values.</typeparam>
@@ -89,7 +90,7 @@ public static partial class ResultExtensions
         {
             ArgumentNullException.ThrowIfNull(results);
 
-            List<T> values = [];
+            List<T> values = NewList<T>(results);
             List<Failure> failures = [];
             foreach (Result<T> result in results)
             {
@@ -107,9 +108,29 @@ public static partial class ResultExtensions
         }
     }
 
-    // The failure for one or more collected failures: the failure itself, or an AggregateFailure of all of them.
+    // The failure for one or more collected failures: the failure itself, or an AggregateFailure of all of them. An
+    // AggregateFailure among them is replaced by the failures it holds, so the aggregate never nests.
     private static Failure OneOrAggregate(List<Failure> failures)
     {
-        return failures.Count == 1 ? failures[0] : new AggregateFailure(failures);
+        List<Failure> flat = [with(capacity: failures.Count)];
+        foreach (Failure failure in failures)
+        {
+            if (failure is AggregateFailure aggregate)
+            {
+                flat.AddRange(aggregate.Failures);
+            }
+            else
+            {
+                flat.Add(failure);
+            }
+        }
+
+        return flat.Count == 1 ? flat[0] : new AggregateFailure(flat);
+    }
+
+    // An empty list with room for the results when their count is known without enumerating them.
+    private static List<T> NewList<T>(IEnumerable<Result<T>> results)
+    {
+        return results.TryGetNonEnumeratedCount(out int count) ? [with(capacity: count)] : [];
     }
 }

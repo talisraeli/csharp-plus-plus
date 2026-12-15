@@ -99,8 +99,9 @@ string message = checkedAll switch
 };
 ```
 
-`CombineAll` returns a single failure unchanged, and an `AggregateFailure` only when more than one result fails. Two
-aggregate failures are equal when they hold equal failures in the same order.
+`CombineAll` returns a single failure unchanged, and an `AggregateFailure` only when more than one failure results. An
+`AggregateFailure` among the failures is flattened into the new one, so aggregates never nest. Two aggregate failures
+are equal when they hold equal failures in the same order.
 
 ## Side effects and changing a failure
 
