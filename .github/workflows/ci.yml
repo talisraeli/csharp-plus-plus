@@ -40,7 +40,9 @@ jobs:
           --results-directory TestResults
 
       - name: Pack
-        run: dotnet pack src/Cspp.Results/Cspp.Results.csproj -c Release --no-build -o artifacts
+        run: |
+          dotnet pack src/Cspp.Results/Cspp.Results.csproj -c Release --no-build -o artifacts
+          dotnet pack src/Cspp.Mediator/Cspp.Mediator.csproj -c Release --no-build -o artifacts
 
       # The analyzer DLL is picked up from the analyzer's build output, so a pack that runs before
       # that output exists silently ships a package without CSPP0001.
