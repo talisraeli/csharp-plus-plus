@@ -40,9 +40,7 @@ jobs:
         run: dotnet test CSharpPlusPlus.slnx -c Release --no-build
 
       - name: Pack
-        run: |
-          dotnet pack src/Cspp.Results/Cspp.Results.csproj -c Release --no-build -p:Version="$VERSION" -o artifacts
-          dotnet pack src/Cspp.Results.AspNetCore/Cspp.Results.AspNetCore.csproj -c Release --no-build -p:Version="$VERSION" -o artifacts
+        run: dotnet pack src/Cspp.Results/Cspp.Results.csproj -c Release --no-build -p:Version="$VERSION" -o artifacts
 
       - name: Verify package contents
         run: unzip -l "artifacts/Cspp.Results.$VERSION.nupkg" | grep -q 'analyzers/dotnet/cs/Cspp.Results.Analyzers.dll'
@@ -58,11 +56,9 @@ jobs:
         with:
           user: talisraeli
 
-      # Pushing a .nupkg also pushes the .snupkg next to it. Cspp.Results goes first, which the other package needs.
+      # Pushing the .nupkg also pushes the .snupkg next to it.
       - name: Push to NuGet
-        run: |
-          for package in Cspp.Results Cspp.Results.AspNetCore; do
-            dotnet nuget push "artifacts/$package.$VERSION.nupkg" \
-              --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}" \
-              --source https://api.nuget.org/v3/index.json
-          done
+        run: >-
+          dotnet nuget push "artifacts/Cspp.Results.$VERSION.nupkg"
+          --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json

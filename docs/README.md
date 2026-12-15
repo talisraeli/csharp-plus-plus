@@ -4,8 +4,6 @@
 
 - [Cspp.Results](results.md): the `Result` types, creating and matching results, and chaining steps with `Map` and
   `Bind`.
-- [Cspp.Results.AspNetCore](aspnetcore.md): returning results from minimal APIs as `ProblemDetails`, with OpenAPI
-  metadata and an endpoint filter.
 - [Analyzers](analyzers.md): the compile-time checks shipped with the package (CSPP0001, CSPP0002, CSPP0003).
 - [Benchmarks](benchmarks.md): performance compared with other result libraries, and how to run the benchmarks.
 

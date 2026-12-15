@@ -32,9 +32,7 @@ in the commit. Use `git commit --no-verify` to skip the hook.
 ```
 src/Cspp.Results/            Result library
 src/Cspp.Results.Analyzers/  Roslyn analyzer shipped inside the Cspp.Results package
-src/Cspp.Results.AspNetCore/ Minimal API integration (its own package)
 test/Cspp.Results.Tests/     NUnit tests
-test/Cspp.Results.AspNetCore.Tests/  NUnit tests that run endpoints on a test server
 benchmarks/Cspp.Benchmarks/  BenchmarkDotNet comparison with other result libraries
 docs/                        Documentation
 ```
