@@ -42,6 +42,7 @@ jobs:
       - name: Pack
         run: |
           dotnet pack src/Cspp.Results/Cspp.Results.csproj -c Release --no-build -p:Version="$VERSION" -o artifacts
+          dotnet pack src/Cspp.Results.AspNetCore/Cspp.Results.AspNetCore.csproj -c Release --no-build -p:Version="$VERSION" -o artifacts
           dotnet pack src/Cspp.Mediator/Cspp.Mediator.csproj -c Release --no-build -p:Version="$VERSION" -o artifacts
 
       - name: Verify package contents
@@ -58,10 +59,10 @@ jobs:
         with:
           user: talisraeli
 
-      # Pushing a .nupkg also pushes the .snupkg next to it.
+      # Pushing a .nupkg also pushes the .snupkg next to it. Cspp.Results goes first, which Cspp.Results.AspNetCore needs.
       - name: Push to NuGet
         run: |
-          for package in Cspp.Results Cspp.Mediator; do
+          for package in Cspp.Results Cspp.Results.AspNetCore Cspp.Mediator; do
             dotnet nuget push "artifacts/$package.$VERSION.nupkg" \
               --api-key "${{ steps.nuget.outputs.NUGET_API_KEY }}" \
               --source https://api.nuget.org/v3/index.json

@@ -42,6 +42,7 @@ jobs:
       - name: Pack
         run: |
           dotnet pack src/Cspp.Results/Cspp.Results.csproj -c Release --no-build -o artifacts
+          dotnet pack src/Cspp.Results.AspNetCore/Cspp.Results.AspNetCore.csproj -c Release --no-build -o artifacts
           dotnet pack src/Cspp.Mediator/Cspp.Mediator.csproj -c Release --no-build -o artifacts
 
       # The analyzer DLL is picked up from the analyzer's build output, so a pack that runs before
