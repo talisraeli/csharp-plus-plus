@@ -148,7 +148,9 @@ public static partial class ResultExtensions
             ArgumentNullException.ThrowIfNull(task);
             ArgumentNullException.ThrowIfNull(map);
 
-            return MapAwaitedAsync(task, map);
+            return task.IsCompletedSuccessfully
+                ? StartStep(task.Result, map, static (awaited, step) => awaited.MapAsync(step))
+                : MapAwaitedAsync(task, map);
         }
 
         /// <summary>
@@ -166,7 +168,9 @@ public static partial class ResultExtensions
             ArgumentNullException.ThrowIfNull(task);
             ArgumentNullException.ThrowIfNull(bind);
 
-            return BindAwaitedAsync(task, bind);
+            return task.IsCompletedSuccessfully
+                ? StartStep(task.Result, bind, static (awaited, step) => awaited.BindAsync(step))
+                : BindAwaitedAsync(task, bind);
         }
 
         /// <summary>
@@ -189,8 +193,36 @@ public static partial class ResultExtensions
             ArgumentNullException.ThrowIfNull(onSuccess);
             ArgumentNullException.ThrowIfNull(onFailure);
 
-            return MatchAwaitedAsync(task, onSuccess, onFailure);
+            return task.IsCompletedSuccessfully
+                ? StartStep(
+                    task.Result,
+                    (onSuccess, onFailure),
+                    static (awaited, handlers) => awaited.MatchAsync(handlers.onSuccess, handlers.onFailure))
+                : MatchAwaitedAsync(task, onSuccess, onFailure);
         }
+    }
+
+    // When the task has already completed, the asynchronous members return the step's own task instead of awaiting it
+    // inside another one, which saves a task per step. The step still never throws from the call: an exception, or a
+    // null task, ends in a task that faults or is cancelled exactly as it would on the awaiting path.
+    private static Task<TOut> StartStep<TResult, TState, TOut>(
+        TResult awaited,
+        TState state,
+        Func<TResult, TState, Task<TOut>> step)
+    {
+        try
+        {
+            return step(awaited, state) ?? AwaitAsync<TOut>(null!);
+        }
+        catch (Exception exception)
+        {
+            return AwaitAsync(Task.FromException<TOut>(exception));
+        }
+    }
+
+    private static async Task<T> AwaitAsync<T>(Task<T> task)
+    {
+        return await task.ConfigureAwait(false);
     }
 
     // The awaiting parts live outside the public members, so argument checks throw when the member is called instead of
