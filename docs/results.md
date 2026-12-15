@@ -104,6 +104,10 @@ string message = checkedAll switch
 `AggregateFailure` among the failures is flattened into the new one, so aggregates never nest. Two aggregate failures
 are equal when they hold equal failures in the same order.
 
+Results passed as arguments, or as a span, go to overloads that take a `ReadOnlySpan`. These don't allocate unless they
+return the list of values or an `AggregateFailure`, so `Result.Combine(ValidateName(name), ValidateEmail(email))` is
+free on success. A collection, such as a list or a LINQ query, goes to the overloads that take an `IEnumerable`.
+
 ## Side effects and changing a failure
 
 To log or record metrics without breaking the chain, use `Tap` for a success and `TapFailure` for a failure; both return
