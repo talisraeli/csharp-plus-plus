@@ -6,7 +6,7 @@ a separate package. All of them report compile errors.
 | ID                                                          | Reports                                                        |
 |-------------------------------------------------------------|----------------------------------------------------------------|
 | [CSPP0001](#cspp0001-result-of-failure)                     | A `Result<T>` whose `T` is `Failure` or derives from it.       |
-| [CSPP0002](#cspp0002-map-returns-a-failure)                 | A `Map` delegate that returns a `Failure`.                     |
+| [CSPP0002](#cspp0002-map-returns-a-failure)                 | A `Map` or `Try` delegate that returns a `Failure`.            |
 | [CSPP0003](#cspp0003-a-failure-becomes-a-success-value)     | A `Failure` cast to a broader type, becoming a success value.  |
 
 ## CSPP0001: Result of Failure
@@ -47,7 +47,15 @@ To fail from inside a step, use `Bind` and return the failure as a `Result`.
 The check covers `Map` on `Result<T>`, on the non-generic `Result` and on a `Task<Result<T>>`, `MapAsync`, where it
 looks at what an `async` lambda returns, and query syntax: `Select`, which a `select` clause calls, and the result
 selector of `SelectMany`. `SelectMany`'s first delegate returns a `Result`, so returning a `Failure` there is a failed
-step and isn't reported. It looks at lambdas and method groups passed to these members directly, by
+step and isn't reported. It also covers the code passed to `Result.Try` and `Result.TryAsync`, which store what it
+returns as the success value in the same way, but not their `onException` delegate, which returns a `Failure` on
+purpose:
+
+```csharp
+Result<object> tried = Result.Try<object>(() => Failure.Unknown); // CSPP0002 compile error
+```
+
+It looks at lambdas and method groups passed to these members directly, by
 the static type of what they return. It does not see a delegate stored in a variable first, or a `Failure` returned as
 `object`.
 
