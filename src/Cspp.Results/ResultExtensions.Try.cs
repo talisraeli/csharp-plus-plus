@@ -13,7 +13,7 @@ public static partial class ResultExtensions
         /// <param name="action">The code to run.</param>
         /// <param name="onException">
         /// Called with the exception if <paramref name="action" /> throws, and returns the failure to return, for example
-        /// after logging the exception. If <see langword="null" />, the failure is <see cref="Failure.Exception" />. It
+        /// after logging the exception. If <see langword="null" />, the failure is an <see cref="ExceptionFailure" /> holding the exception. It
         /// must not return <see langword="null" />.
         /// </param>
         /// <returns>A success, or the failure for the exception if <paramref name="action" /> threw.</returns>
@@ -45,7 +45,7 @@ public static partial class ResultExtensions
         /// <param name="func">The code to run. Its value type must not be a <see cref="Failure" /> (<c>CSPP0001</c>).</param>
         /// <param name="onException">
         /// Called with the exception if <paramref name="func" /> throws, and returns the failure to return, for example
-        /// after logging the exception. If <see langword="null" />, the failure is <see cref="Failure.Exception" />. It
+        /// after logging the exception. If <see langword="null" />, the failure is an <see cref="ExceptionFailure" /> holding the exception. It
         /// must not return <see langword="null" />.
         /// </param>
         /// <typeparam name="T">The type of the value <paramref name="func" /> returns.</typeparam>
@@ -77,7 +77,7 @@ public static partial class ResultExtensions
         /// <param name="func">The asynchronous code to run.</param>
         /// <param name="onException">
         /// Called with the exception if <paramref name="func" /> throws, and returns the failure to return, for example
-        /// after logging the exception. If <see langword="null" />, the failure is <see cref="Failure.Exception" />. It
+        /// after logging the exception. If <see langword="null" />, the failure is an <see cref="ExceptionFailure" /> holding the exception. It
         /// must not return <see langword="null" />.
         /// </param>
         /// <returns>A success, or the failure for the exception if <paramref name="func" /> threw.</returns>
@@ -103,7 +103,7 @@ public static partial class ResultExtensions
         /// </param>
         /// <param name="onException">
         /// Called with the exception if <paramref name="func" /> throws, and returns the failure to return, for example
-        /// after logging the exception. If <see langword="null" />, the failure is <see cref="Failure.Exception" />. It
+        /// after logging the exception. If <see langword="null" />, the failure is an <see cref="ExceptionFailure" /> holding the exception. It
         /// must not return <see langword="null" />.
         /// </param>
         /// <typeparam name="T">The type of the value <paramref name="func" /> completes with.</typeparam>
@@ -128,7 +128,7 @@ public static partial class ResultExtensions
     {
         if (onException is null)
         {
-            return Failure.Exception;
+            return new ExceptionFailure(exception);
         }
 
         return onException(exception)
