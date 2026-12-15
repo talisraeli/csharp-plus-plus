@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Cspp.Mediator\Cspp.Mediator.csproj" />
+    <!-- Only the tests use a container, to check the registration shown in the docs. The package has no dependencies. -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+</Project>

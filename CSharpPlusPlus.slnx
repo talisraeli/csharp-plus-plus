@@ -20,10 +20,12 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Cspp.Results.Analyzers/Cspp.Results.Analyzers.csproj" />
+    <Project Path="src/Cspp.Mediator/Cspp.Mediator.csproj" />
     <Project Path="src/Cspp.Results/Cspp.Results.csproj" />
   </Folder>
   <Folder Name="/test/">
     <File Path="test/Directory.Build.props" />
+    <Project Path="test/Cspp.Mediator.Tests/Cspp.Mediator.Tests.csproj" />
     <Project Path="test/Cspp.Results.Tests/Cspp.Results.Tests.csproj" />
   </Folder>
 </Solution>

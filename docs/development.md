@@ -30,8 +30,10 @@ in the commit. Use `git commit --no-verify` to skip the hook.
 ## Repository layout
 
 ```
+src/Cspp.Mediator/           CQRS handlers and decorators (its own package, no dependencies)
 src/Cspp.Results/            Result library
 src/Cspp.Results.Analyzers/  Roslyn analyzer shipped inside the Cspp.Results package
+test/Cspp.Mediator.Tests/    NUnit tests
 test/Cspp.Results.Tests/     NUnit tests
 benchmarks/Cspp.Benchmarks/  BenchmarkDotNet comparison with other result libraries
 docs/                        Documentation
